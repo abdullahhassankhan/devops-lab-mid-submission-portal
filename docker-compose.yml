@@ -1,0 +1,55 @@
+﻿services:
+  controller:
+    image: jenkins/jenkins:lts-jdk21
+    container_name: fa23-bai-062-jenkins-controller
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8080:8080"
+    volumes:
+      - fa23-bai-062-jenkins-home:/var/jenkins_home
+    networks:
+      - fa23-bai-062-jenkins-network
+    cpus: 2.0
+    mem_limit: 2g
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    image: fa23-bai-062-jenkins-agent:latest
+    container_name: fa23-bai-062-jenkins-agent
+    profiles:
+      - agent
+    restart: unless-stopped
+    init: true
+    depends_on:
+      - controller
+    command:
+      - "-url"
+      - "http://controller:8080/"
+      - "-secret"
+      - "${JENKINS_AGENT_SECRET:-}"
+      - "-name"
+      - "fa23-bai-062-linux"
+      - "-webSocket"
+      - "-workDir"
+      - "/home/jenkins/agent"
+    volumes:
+      - fa23-bai-062-agent-workspace:/home/jenkins/agent
+    networks:
+      - fa23-bai-062-jenkins-network
+    cpus: 2.0
+    mem_limit: 1536m
+
+volumes:
+  fa23-bai-062-jenkins-home:
+    name: fa23-bai-062-jenkins-home
+
+  fa23-bai-062-agent-workspace:
+    name: fa23-bai-062-agent-workspace
+
+networks:
+  fa23-bai-062-jenkins-network:
+    name: fa23-bai-062-jenkins-network
+    driver: bridge
