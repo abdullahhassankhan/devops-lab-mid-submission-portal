@@ -487,3 +487,227 @@ Final grading remains subject to instructor evaluation.
 **Registration Number:** FA23-BAI-062  
 **Course:** CSC418 — DevOps for Cloud Computing  
 **Institution:** COMSATS University Islamabad, Attock Campus
+
+---
+
+## 17. Jenkins Pipeline Automation and Controller-Agent Architecture
+
+This project also implements a Jenkins-based CI/CD pipeline using a separate Jenkins Controller and Linux build Agent.
+
+### Architecture
+
+| Component | Configuration |
+|---|---|
+| Jenkins Controller | `fa23-bai-062-jenkins-controller` |
+| Jenkins Agent | `fa23-bai-062-jenkins-agent` |
+| Agent Node | `fa23-bai-062-linux` |
+| Pipeline Job | `fa23-bai-062-assignment-pipeline` |
+| Controller Executors | 0 |
+| Agent Executors | 1 |
+| Controller Memory Limit | 2 GiB |
+| Agent Memory Limit | 1.5 GiB |
+| Controller CPU Limit | 2 CPUs |
+| Agent CPU Limit | 2 CPUs |
+
+The Controller manages Jenkins jobs and scheduling. All pipeline execution takes place on the separate Linux Agent.
+
+### Docker Configuration
+
+The Jenkins infrastructure is defined in:
+
+- `docker-compose.yml`
+- `Dockerfile.agent`
+
+The configuration includes:
+
+- Separate Controller and Agent containers.
+- Separate persistent Docker volumes for Jenkins data and Agent workspace.
+- A dedicated Docker bridge network.
+- CPU and memory limits for both containers.
+- An inbound Agent connected through WebSocket.
+
+Start the Controller:
+
+```powershell
+docker compose up -d controller
+```
+
+After configuring the Jenkins Agent node and storing its connection secret in the local `.env` file, start the Agent:
+
+```powershell
+docker compose --profile agent up -d --build agent
+```
+
+The Agent connects to the Controller using the node name `fa23-bai-062-linux`.
+
+The `.env` file and all authentication tokens must remain private and must never be committed to GitHub.
+
+### Jenkins Pipeline Configuration
+
+The pipeline is defined in the root-level:
+
+`Jenkinsfile`
+
+The Jenkins job uses:
+
+- Definition: Pipeline script from SCM
+- SCM: Git
+- Repository: `https://github.com/abdullahhassankhan/devops-lab-mid-submission-portal.git`
+- Branch: `main`
+- Script Path: `Jenkinsfile`
+- Agent Label: `fa23-bai-062-linux`
+
+### Seven Pipeline Stages
+
+| Stage | Operation |
+|---|---|
+| 1. Checkout | Retrieves the latest repository source code |
+| 2. Environment Check | Displays job, build, branch, agent, workspace, Python, and Git information |
+| 3. Install Dependencies | Creates a Python virtual environment and installs requirements |
+| 4. Test | Executes Pytest and generates JUnit XML results |
+| 5. Generate Report | Generates a JSON report from actual test results |
+| 6. Archive Artifacts | Archives JUnit XML and JSON reports in Jenkins |
+| 7. Send Report | Sends the JSON report to the local authenticated receiver |
+
+### Automatic Pipeline Trigger
+
+The Jenkinsfile uses SCM polling:
+
+```groovy
+triggers {
+    pollSCM('H/2 * * * *')
+}
+```
+
+Jenkins checks the Git repository approximately every two minutes and schedules a build when new changes are detected.
+
+### Automated Test Cases
+
+The Jenkins pipeline executes the following tests:
+
+| Test Case | Expected Result |
+|---|---|
+| Valid submission | Submission saved successfully |
+| Missing registration number | Submission rejected |
+| Invalid submission URL | Submission rejected |
+
+A failed test marks the Jenkins build as failed. However, the pipeline continues to generate, archive, and send the test report before completing with a failure status.
+
+### Secure Report Receiver Integration
+
+The Jenkins pipeline sends test reports to the local Flask receiver.
+
+The receiver runs outside Docker on the host machine:
+
+```powershell
+.\.venv\Scripts\python.exe .\receiver\server.py
+```
+
+Jenkins Agent communicates with the receiver through:
+
+`http://host.docker.internal:5001/report`
+
+The receiver requires an authentication token stored in Jenkins Credentials with the ID:
+
+`report-receiver-token`
+
+The token is injected securely through Jenkins' `withCredentials` mechanism and is not stored in the Jenkinsfile.
+
+Received reports are saved to:
+
+`reports/test-report.json`
+
+The JSON report includes repository, branch, commit SHA, build identifier, timestamp, individual test results, failure messages, and test summary.
+
+### Jenkins Build Demonstrations
+
+The following demonstrations were completed:
+
+| Demonstration | Build | Test Results | Final Status |
+|---|---:|---|---|
+| Initial successful pipeline | #4 | 3 passed, 0 failed | SUCCESS |
+| Intentional application defect | #7 | 2 passed, 1 failed | FAILURE |
+| Corrected application | #9 | 3 passed, 0 failed | SUCCESS |
+| Agent queue recovery | #10 | 3 passed, 0 failed | SUCCESS |
+
+#### Successful Build
+
+Build #10 checked out commit `81c61ea`, executed all three tests successfully, generated both reports, archived the artifacts, and delivered the JSON report to the local receiver.
+
+#### Intentional Failure Demonstration
+
+An intentional URL-validation defect was introduced to demonstrate failure handling.
+
+Build #7 detected the defect:
+
+- 2 tests passed.
+- 1 test failed.
+- Jenkins marked the overall build as FAILURE.
+- JSON report generation and artifact archiving still completed.
+- The failed report was successfully delivered to the local receiver.
+
+#### Corrected Build
+
+The URL-validation implementation was restored.
+
+Build #9 passed all three tests and successfully delivered the corrected report.
+
+### Controller-Agent Queue Recovery Demonstration
+
+The Agent container was deliberately stopped while the Jenkins Controller remained running.
+
+A pipeline build was triggered and entered the Build Queue because the required Agent was offline.
+
+The Agent was restarted:
+
+```powershell
+docker start fa23-bai-062-jenkins-agent
+```
+
+After reconnecting to the Controller, the queued build automatically started on the Agent and completed successfully as Build #10.
+
+This demonstrates Jenkins task scheduling and recovery when a build Agent becomes unavailable.
+
+### Docker Resource Monitoring
+
+Container resource usage was verified using:
+
+```powershell
+docker stats --no-stream fa23-bai-062-jenkins-controller fa23-bai-062-jenkins-agent
+```
+
+Configured resource limits:
+
+- Controller: 2 CPUs and 2 GiB memory.
+- Agent: 2 CPUs and 1.5 GiB memory.
+
+### Archived Build Artifacts
+
+Jenkins successfully archived the following files for Build #10:
+
+- `reports/ci-test-report.json`
+- `reports/junit.xml`
+
+Both artifacts are accessible from the Jenkins build page.
+
+### Final Jenkins Verification
+
+| Verification | Result |
+|---|---|
+| Separate Controller and Agent | Successful |
+| Controller executors set to zero | Verified |
+| Agent connected with one executor | Verified |
+| Pipeline execution on Agent | Verified |
+| Seven pipeline stages | Successful |
+| Automatic SCM polling | Configured |
+| Successful test execution | Verified |
+| Failed test handling | Verified |
+| Report generation after failed tests | Verified |
+| Artifact archiving | Verified |
+| Authenticated report delivery | Verified |
+| Agent offline queue demonstration | Successful |
+| Agent restart and automatic queue recovery | Successful |
+| Docker CPU and memory limits | Verified |
+
+The Jenkins implementation demonstrates automated testing, secure report delivery, distributed build execution, artifact archiving, failure handling, and Agent recovery.
+
