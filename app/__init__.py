@@ -12,11 +12,15 @@ def is_valid_url(url):
 
     try:
         parsed = urlsplit(url)
+
+        # INTENTIONAL BUG FOR JENKINS FAILURE DEMONSTRATION
         return (
-            parsed.scheme in ("http", "https")
+            False
+            and parsed.scheme in ("http", "https")
             and bool(parsed.hostname)
             and (parsed.port is None or parsed.port > 0)
         )
+
     except ValueError:
         return False
 
@@ -68,7 +72,7 @@ def create_app(test_config=None):
 
             # Required fields validation
             for key, label in fields.items():
-                if not values[key] :
+                if not values[key]:
                     errors.append(f"{label} is required.")
 
             # URL validation
