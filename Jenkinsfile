@@ -23,6 +23,12 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                script {
+                    env.GIT_BRANCH = sh(
+                        script: 'git branch --show-current',
+                        returnStdout: true
+                    ).trim()
+                }
             }
         }
 
@@ -32,6 +38,7 @@ pipeline {
                     echo "Job: $JOB_NAME"
                     echo "Build: $BUILD_NUMBER"
                     echo "Agent: $NODE_NAME"
+                    echo "Branch: $GIT_BRANCH"
                     echo "Workspace: $WORKSPACE"
                     python3 --version
                     git --version
@@ -58,7 +65,6 @@ pipeline {
                     )
 
                     env.TEST_EXIT_CODE = "${result}"
-
                     echo "Pytest exit code: ${result}"
                 }
             }
