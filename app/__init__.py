@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from flask import Flask, render_template, request, redirect, url_for
 
 
+
 def is_valid_url(url):
     if not url or any(char.isspace() for char in url):
         return False
@@ -13,16 +14,16 @@ def is_valid_url(url):
     try:
         parsed = urlsplit(url)
 
-        # INTENTIONAL BUG FOR JENKINS FAILURE DEMONSTRATION
         return (
-            False
-            and parsed.scheme in ("http", "https")
+            parsed.scheme in ("http", "https")
             and bool(parsed.hostname)
             and (parsed.port is None or parsed.port > 0)
         )
 
     except ValueError:
         return False
+
+
 
 
 def create_app(test_config=None):
