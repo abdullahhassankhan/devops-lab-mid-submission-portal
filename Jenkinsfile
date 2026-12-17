@@ -24,10 +24,7 @@ pipeline {
             steps {
                 checkout scm
                 script {
-                    env.GIT_BRANCH = sh(
-                        script: 'git branch --show-current',
-                        returnStdout: true
-                    ).trim()
+                   env.REPORT_BRANCH = 'main'
                 }
             }
         }
@@ -38,7 +35,7 @@ pipeline {
                     echo "Job: $JOB_NAME"
                     echo "Build: $BUILD_NUMBER"
                     echo "Agent: $NODE_NAME"
-                    echo "Branch: $GIT_BRANCH"
+                    echo "Branch: $REPORT_BRANCH"
                     echo "Workspace: $WORKSPACE"
                     python3 --version
                     git --version
