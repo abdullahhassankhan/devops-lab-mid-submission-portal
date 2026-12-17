@@ -10,7 +10,6 @@ pipeline {
 
     environment {
         REPORT_RECEIVER_URL = 'http://host.docker.internal:5001/report'
-        TEST_EXIT_CODE = '0'
     }
 
     options {
@@ -24,7 +23,7 @@ pipeline {
             steps {
                 checkout scm
                 script {
-                   env.REPORT_BRANCH = 'main'
+                    env.REPORT_BRANCH = 'main'
                 }
             }
         }
@@ -61,7 +60,10 @@ pipeline {
                         returnStatus: true
                     )
 
-                    env.TEST_EXIT_CODE = "${result}"
+                    if (result != 0) {
+                        currentBuild.result = 'FAILURE'
+                    }
+
                     echo "Pytest exit code: ${result}"
                 }
             }
@@ -98,7 +100,7 @@ pipeline {
                 }
 
                 script {
-                    if (env.TEST_EXIT_CODE != '0') {
+                    if (currentBuild.result == 'FAILURE') {
                         error('Tests failed. Report was sent successfully.')
                     }
                 }
@@ -108,7 +110,7 @@ pipeline {
 
     post {
         always {
-            echo "Pipeline finished. Test exit code: ${env.TEST_EXIT_CODE}"
+            echo "Pipeline finished. Final result: ${currentBuild.currentResult}"
         }
     }
 }
